@@ -1,0 +1,478 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lab Record &amp; Viva Coach</title>
+<meta name="claude:search" content="An AI study tool for students with two tabs. One generates a formatted lab record (aim, apparatus, theory, procedure, observation table, calculations, result, conclusion) from an experiment title. The other is a voice viva coach that asks oral exam questions aloud, listens to spoken answers and scores them. Resembles a lab report generator or mock viva practice app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f7f6f2;--card:#fff;--text:#1f2328;--mut:#6b7280;--line:#e2e0d8;--acc:#2f6f5e;--acc-t:#fff;--warn:#b45309;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15171a;--card:#1e2125;--text:#e8e6e1;--mut:#9aa0a6;--line:#31353a;--acc:#5fb59d;--acc-t:#0f1a16;--warn:#f0a95a}}
+:root[data-theme="dark"]{--bg:#15171a;--card:#1e2125;--text:#e8e6e1;--mut:#9aa0a6;--line:#31353a;--acc:#5fb59d;--acc-t:#0f1a16;--warn:#f0a95a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:1.3rem;margin:4px 0 12px}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tab{flex:1;padding:10px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;font:inherit;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--acc);color:var(--acc-t);border-color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+label{display:block;font-size:.85rem;color:var(--mut);margin:10px 0 4px}
+input,textarea,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
+textarea{min-height:110px;resize:vertical}
+.btn{padding:10px 16px;border:0;border-radius:8px;background:var(--acc);color:var(--acc-t);font:inherit;font-weight:600;cursor:pointer;margin:10px 8px 0 0}
+.btn.alt{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.sec h3{margin:16px 0 4px;font-size:.95rem;color:var(--acc);text-transform:uppercase;letter-spacing:.04em}
+.sec p{margin:0 0 2px;white-space:pre-wrap}
+.sec ul{margin:0;padding-left:0;list-style:none}
+.sec ul li{padding-left:1.4em;position:relative;margin:2px 0}
+.sec ul li::before{content:"\2605";position:absolute;left:0;color:var(--acc)}
+.sec ol{margin:0;padding-left:1.4em}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:center}
+th{background:var(--bg)}
+.space{height:110px;margin-top:6px;border-radius:6px;background:repeating-linear-gradient(transparent,transparent 25px,var(--line) 25px,var(--line) 26px)}
+u.ans{font-weight:700;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
+.hide{display:none}
+.msg{color:var(--mut);font-size:.9rem;margin-top:8px}
+.err{color:var(--warn)}
+.q{font-size:1.1rem;font-weight:600}
+.score{font-size:1.6rem;font-weight:700;color:var(--acc)}
+.mic.on{background:var(--warn);color:#fff}
+.row{display:flex;gap:10px}
+.row>div{flex:1}
+</style>
+</head>
+<body>
+<main>
+<h1>Lab Record &amp; Viva Coach</h1>
+<div class="tabs" role="tablist">
+  <button class="tab" role="tab" id="t1" aria-selected="true">Record</button>
+  <button class="tab" role="tab" id="t2" aria-selected="false">Viva</button>
+</div>
+
+<section id="p1">
+  <div class="card">
+    <label for="subj">Subject (optional; the experiment is checked against it)</label>
+    <input id="subj" placeholder="Physics">
+    <label for="title">Experiment title</label>
+    <input id="title" placeholder="e.g. Verification of Ohm’s law">
+    <label for="obs">Your readings (optional, leave blank to auto-generate)</label>
+    <textarea id="obs" placeholder="Example (Ohm’s law):&#10;V (volt): 1, 2, 3, 4, 5&#10;I (ampere): 0.10, 0.21, 0.30, 0.41, 0.50"></textarea>
+    <button class="btn" id="gen">Generate record</button>
+    <div class="msg" id="gmsg"></div>
+  </div>
+  <div class="card sec hide" id="out"></div>
+  <button class="btn alt hide" id="dl">Download record (opens in Word)</button>
+</section>
+
+<section id="p2" class="hide">
+  <div class="card">
+    <div class="msg" id="vinfo">The experiment name comes automatically from your Record tab. You can also type one.</div>
+    <label for="vtopic">Experiment for viva</label>
+    <input id="vtopic" placeholder="e.g. Ohm’s law">
+    <button class="btn" id="vstart">Start viva</button>
+    <button class="btn alt" id="vtest">🔊 Test voice</button>
+  </div>
+  <div class="card hide" id="vcard">
+    <div class="msg" id="vnum"></div>
+    <div class="q" id="vq"></div>
+    <button class="btn alt" id="vrep">🔊 Repeat question</button>
+    <label for="vans">Your answer: tap 🎤 Speak, talk, tap again to stop (needs Chrome or Edge and mic permission)</label>
+    <textarea id="vans"></textarea>
+    <button class="btn mic alt" id="mic">🎤 Speak</button>
+    <button class="btn" id="vsub">Submit answer</button>
+    <div class="msg" id="vmsg"></div>
+  </div>
+  <div class="card hide" id="vfb"></div>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let record = null, sample = null, dict = null, downloads = null;
+let qs = [], qi = 0, scores = [];
+
+async function aiJSON(prompt) {
+  const response = await fetch("/api/generate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "AI request failed");
+  return data.result;
+}
+
+function tab(n) {
+  $("p1").classList.toggle("hide", n !== 1);
+  $("p2").classList.toggle("hide", n !== 2);
+  $("t1").setAttribute("aria-selected", n === 1);
+  $("t2").setAttribute("aria-selected", n === 2);
+  if (n === 2 && record && !$("vtopic").value) $("vtopic").value = record.title;
+}
+$("t1").onclick = () => tab(1);
+$("t2").onclick = () => tab(2);
+
+// ---------- Record ----------
+const arr = v => Array.isArray(v) ? v.map(String) : String(v || "").split("\n").filter(Boolean);
+const clean = s => String(s).replace(/^\s*(\d+[.)]|[-*•★])\s*/, "");
+
+// Turn "text **answer** text" into DOM nodes with underlined, bold answers
+function ansNodes(text) {
+  const frag = document.createDocumentFragment();
+  String(text).split(/\*\*(.+?)\*\*/g).forEach((part, i) => {
+    if (i % 2) { const u = document.createElement("u"); u.className = "ans"; u.textContent = part; frag.append(u); }
+    else frag.append(document.createTextNode(part));
+  });
+  return frag;
+}
+
+function section(label, node) {
+  const d = document.createElement("div"); d.className = "sec";
+  const h = document.createElement("h3"); h.textContent = label;
+  d.append(h, node); return d;
+}
+function listNode(tag, items) {
+  const l = document.createElement(tag);
+  items.forEach(x => { const li = document.createElement("li"); li.textContent = clean(x); l.append(li); });
+  return l;
+}
+function tableNode(o) {
+  const wrap = document.createElement("div"); wrap.className = "tbl";
+  const cols = (o && o.columns) || [], rows = (o && o.rows) || [];
+  const t = document.createElement("table");
+  const hr = document.createElement("tr");
+  cols.forEach(c => { const th = document.createElement("th"); th.textContent = c; hr.append(th); });
+  t.append(hr);
+  rows.forEach(r => {
+    const tr = document.createElement("tr");
+    r.forEach(c => { const td = document.createElement("td"); td.textContent = c; tr.append(td); });
+    t.append(tr);
+  });
+  wrap.append(t); return wrap;
+}
+
+const escH = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+function niceAxis(min, max) {
+  if (max <= min) max = min + 1;
+  const lo0 = min >= 0 ? 0 : min;
+  const raw = (max - lo0) / 5, pow = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / pow;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * pow;
+  const lo = min >= 0 ? 0 : Math.floor(min / step) * step;
+  let hi = Math.ceil(max / step - 1e-9) * step; if (hi <= lo) hi = lo + step;
+  const dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  const ticks = []; for (let v = lo; v <= hi + step / 2; v += step) ticks.push(+v.toFixed(dec + 2));
+  return { lo, hi, ticks, dec };
+}
+// Draws the graph from the observation table values (same numbers as the table)
+function graphSVG(o, g, dl) {
+  if (!o || !g || g.x_col == null || g.y_col == null) return "";
+  const pts = (o.rows || []).map(r => [parseFloat(r[g.x_col]), parseFloat(r[g.y_col])])
+    .filter(p => isFinite(p[0]) && isFinite(p[1])).sort((a, b) => a[0] - b[0]);
+  if (pts.length < 2) return "";
+  const ink = dl ? "#000" : "var(--text)", grid = dl ? "#ccc" : "var(--line)", col = dl ? "#1a5c4a" : "var(--acc)";
+  const W = 440, H = 320, L = 58, R = 18, T = 34, B = 52;
+  const X = niceAxis(Math.min(...pts.map(p => p[0])), Math.max(...pts.map(p => p[0])));
+  const Y = niceAxis(Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[1])));
+  const sx = v => L + (v - X.lo) / (X.hi - X.lo) * (W - L - R);
+  const sy = v => H - B - (v - Y.lo) / (Y.hi - Y.lo) * (H - T - B);
+  const cols = o.columns || [];
+  const xl = g.x_label || cols[g.x_col] || "x", yl = g.y_label || cols[g.y_col] || "y";
+  let t = `<svg viewBox="0 0 ${W} ${H}" width="${dl ? 440 : "100%"}" style="max-width:460px;font:11px system-ui,sans-serif" role="img" aria-label="${escH(g.title || "Graph")}">`;
+  X.ticks.forEach(v => { t += `<line x1="${sx(v)}" y1="${T}" x2="${sx(v)}" y2="${H - B}" stroke="${grid}"/><text x="${sx(v)}" y="${H - B + 14}" text-anchor="middle" fill="${ink}">${v.toFixed(X.dec)}</text>`; });
+  Y.ticks.forEach(v => { t += `<line x1="${L}" y1="${sy(v)}" x2="${W - R}" y2="${sy(v)}" stroke="${grid}"/><text x="${L - 6}" y="${sy(v) + 4}" text-anchor="end" fill="${ink}">${v.toFixed(Y.dec)}</text>`; });
+  t += `<line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="${ink}" stroke-width="1.5"/><line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" stroke="${ink}" stroke-width="1.5"/>`;
+  t += `<polyline fill="none" stroke="${col}" stroke-width="2" points="${pts.map(p => sx(p[0]).toFixed(1) + "," + sy(p[1]).toFixed(1)).join(" ")}"/>`;
+  pts.forEach(p => { t += `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="3.5" fill="${col}"/>`; });
+  t += `<text x="${W / 2}" y="18" text-anchor="middle" font-weight="700" font-size="13" fill="${ink}">${escH(g.title || "Graph")}</text>`;
+  t += `<text x="${(L + W - R) / 2}" y="${H - 8}" text-anchor="middle" fill="${ink}">${escH(xl)}</text>`;
+  t += `<text transform="translate(14 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle" fill="${ink}">${escH(yl)}</text></svg>`;
+  return t;
+}
+
+function renderRecord(title, r) {
+  const out = $("out"); out.replaceChildren();
+  const h = document.createElement("h2"); h.textContent = title; h.style.margin = "0"; out.append(h);
+  const P = t => { const p = document.createElement("p"); p.textContent = t; return p; };
+  if (r.aim) out.append(section("Aim", P(arr(r.aim).join(" "))));
+  if (r.apparatus) out.append(section("Apparatus required", listNode("ul", arr(r.apparatus))));
+  if (r.theory) out.append(section("Theory", P(arr(r.theory).join("\n"))));
+  if (r.procedure) out.append(section("Procedure", listNode("ol", arr(r.procedure))));
+  if (r.observations) out.append(section("Observations", tableNode(r.observations)));
+  if (r.calculations) {
+    const box = document.createElement("div");
+    box.append(P(arr(r.calculations).join("\n")));
+    const sp = document.createElement("div"); sp.className = "space"; box.append(sp);
+    out.append(section("Calculations", box));
+  }
+  const gs = graphSVG(r.observations, r.graph, false);
+  if (gs) { const gd = document.createElement("div"); gd.innerHTML = gs; out.append(section("Graph", gd)); }
+  if (r.precautions) out.append(section("Precautions", listNode("ul", arr(r.precautions))));
+  if (r.result) {
+    const p = document.createElement("p");
+    p.append(ansNodes(arr(r.result).join("\n")));
+    out.append(section("Result", p));
+  }
+  if (r.conclusion) out.append(section("Conclusion", P(arr(r.conclusion).join(" "))));
+  if (!$("obs").value.trim()) {
+    const n = document.createElement("p"); n.className = "msg";
+    n.textContent = "Note: readings are approximate samples. Replace them with your own measured values before submitting.";
+    out.append(n);
+  }
+}
+
+$("gen").onclick = async () => {
+  const title = $("title").value.trim();
+  
+  if (!title) { $("gmsg").textContent = "Enter an experiment title."; return; }
+  $("gen").disabled = true; $("gmsg").className = "msg"; $("gmsg").textContent = "Writing your record…";
+  try {
+    const r = await aiJSON(
+      "You are a lab instructor helping a student write a lab record.\nSubject: " + ($("subj").value.trim() || "not specified") +
+      "\nExperiment: " + title + ($("subj").value.trim() ? "\nFirst check that this experiment genuinely belongs to the subject \"" + $("subj").value.trim() + "\". If it does not, return ONLY {\"not_found\": true} and nothing else." : "") + "\nStudent's readings: " + ($("obs").value || "(none given; create realistic approximate readings typical of this experiment)") +
+      "\n\nReturn ONLY a JSON object with these keys:\n" +
+      "aim: one short line.\n" +
+      "apparatus: array of strings, only the essential items (usually 4 to 6), name only, no descriptions.\n" +
+      "theory: string, at most 2 short sentences, with the key formula in plain text.\n" +
+      "procedure: array of exactly 4 short one-line steps.\n" +
+      "observations: object {columns: array of headings with units, rows: array of arrays of strings}. at most 5 rows (never more than five) and only the necessary columns (add one calculated column if the calculation needs it). Use the student's readings exactly if given.\n" +
+      "graph: ONLY if the standard lab record for this experiment really needs a graph (for example a V-I graph for Ohm’s law), an object {x_col: 0-based index of the observation column for the x axis, y_col: 0-based index for the y axis, title: short graph title, x_label, y_label (with units)}; both columns must be numeric. Otherwise null.\n" +
+      "calculations: array of at most 2 short lines: the formula with numbers substituted, then the answer.\n" +
+      "result: one short line. Wrap every final numerical answer with its unit in double asterisks, e.g. Resistance R = **10.2 ohm**.\n" +
+      "precautions: array of 2 short points.\n" +
+      "conclusion: ONE short sentence.\n" +
+      "Be concise: include only what a lab record needs.\n" +
+      "Plain text only, no markdown other than the ** around final answers.",
+      );
+    if (r && r.not_found) {
+      $("gmsg").className = "msg err";
+      $("gmsg").textContent = "In " + $("subj").value.trim() + ", this experiment is not found. Please check the experiment name or the subject.";
+      $("gen").disabled = false; return;
+    }
+    record = { title, subject: $("subj").value, data: r };
+    $("vtopic").value = title;
+    renderRecord(title, r);
+    $("out").classList.remove("hide"); $("dl").classList.remove("hide");
+    $("gmsg").textContent = "";
+  } catch (e) {
+    $("gmsg").className = "msg err";
+    $("gmsg").textContent = e && e.code === "not_granted" ? "Permission was declined." : "Couldn’t generate. Please try again.";
+  }
+  $("gen").disabled = false;
+};
+
+$("dl").onclick = async () => {
+  if (!record) { $("gmsg").textContent = "Generate a record first."; return; }
+  const d = record.data;
+  const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const ans = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<u><b>$1</b></u>").replace(/\n/g, "<br>");
+  const ul = a => "<ul style='list-style:none;padding-left:0'>" + arr(a).map(x => "<li>★ " + esc(clean(x)) + "</li>").join("") + "</ul>";
+  const ol = a => "<ol>" + arr(a).map(x => "<li>" + esc(clean(x)) + "</li>").join("") + "</ol>";
+  let body = "<h1>" + esc(record.title) + "</h1>";
+  if (d.aim) body += "<h3>Aim</h3><p>" + esc(arr(d.aim).join(" ")) + "</p>";
+  if (d.apparatus) body += "<h3>Apparatus required</h3>" + ul(d.apparatus);
+  if (d.theory) body += "<h3>Theory</h3><p>" + ans(arr(d.theory).join("\n")) + "</p>";
+  if (d.procedure) body += "<h3>Procedure</h3>" + ol(d.procedure);
+  if (d.observations) {
+    const o = d.observations;
+    body += "<h3>Observations</h3><table border='1' cellpadding='6' style='border-collapse:collapse;text-align:center'><tr>" +
+      (o.columns || []).map(c => "<th>" + esc(c) + "</th>").join("") + "</tr>" +
+      (o.rows || []).map(r => "<tr>" + r.map(c => "<td>" + esc(c) + "</td>").join("") + "</tr>").join("") + "</table>";
+  }
+  if (d.calculations) body += "<h3>Calculations</h3><p>" + ans(arr(d.calculations).join("\n")) + "</p>" + "<p>&nbsp;</p>".repeat(5);
+  { const g = graphSVG(d.observations, d.graph, true); if (g) body += "<h3>Graph</h3>" + g; }
+  if (d.precautions) body += "<h3>Precautions</h3>" + ul(d.precautions);
+  if (d.result) body += "<h3>Result</h3><p>" + ans(arr(d.result).join("\n")) + "</p>";
+  if (d.conclusion) body += "<h3>Conclusion</h3><p>" + esc(arr(d.conclusion).join(" ")) + "</p>";
+  const html = "<html><head><meta charset='utf-8'></head><body>" + body + "</body></html>";
+  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = record.title.replace(/[^\w ]+/g,"").trim().replace(/ +/g,"_") + ".html";
+  document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+};
+
+// ---------- Voice output ----------
+const LANG = () => "en";
+let voices = [];
+function loadVoices() { try { voices = speechSynthesis.getVoices(); } catch (e) { voices = []; } }
+try { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; } catch (e) {}
+
+function pickVoice(lang) {
+  const ta = lang === "ta";
+  const pool = voices.filter(v => ta ? /^ta/i.test(v.lang) : /^en/i.test(v.lang));
+  const score = v => (ta ? 0 : /en-IN/i.test(v.lang) ? 4 : /en-GB/i.test(v.lang) ? 3 : /en-AU/i.test(v.lang) ? 2 : /en-US/i.test(v.lang) ? 0 : 1)
+    + (/valluvar|pallavi|google|natural|online|neural|enhanced/i.test(v.name) ? 3 : 0);
+  return pool.sort((a, b) => score(b) - score(a))[0];
+}
+
+// t = text for the chosen language, en = English fallback if no Tamil voice exists on this device
+function speak(t, en) {
+  try {
+    speechSynthesis.cancel();
+    let lang = LANG(), text = t, v = pickVoice(lang);
+    if (lang === "ta" && !v) {
+      $("vmsg").textContent = "No Tamil voice found on this device, so the English voice is used. For Tamil voice use Chrome on Android, or Edge with a Tamil voice installed.";
+      lang = "en"; text = en || ""; v = pickVoice("en");
+    }
+    text = String(text).replace(/[*_`#]/g, "").replace(/\s+/g, " ").trim();
+    if (!text) return;
+    const parts = text.match(/[^.!?;:]+[.!?;:]?/g) || [text];
+    setTimeout(() => {
+      parts.forEach(p => {
+        if (!p.trim()) return;
+        const u = new SpeechSynthesisUtterance(p.trim());
+        if (v) { u.voice = v; u.lang = v.lang; } else u.lang = lang === "ta" ? "ta-IN" : "en-IN";
+        u.rate = 1; u.pitch = 1; u.volume = 1;
+        speechSynthesis.speak(u);
+      });
+    }, 120);
+  } catch (e) {}
+}
+$("vtest").onclick = () => speak(LANG() === "ta"
+  ? "வணக்கம். நான் உங்கள் வாய்மொழித் தேர்வாளர். என் குரல் தெளிவாகக் கேட்கிறதா?"
+  : "Hello. I am your viva examiner. Can you hear me clearly?",
+  "Hello. I am your viva examiner. Can you hear me clearly?");
+
+// ---------- Viva ----------
+$("vstart").onclick = async () => {
+  const topic = $("vtopic").value.trim();
+  
+  if (!topic) { $("vinfo").textContent = "Enter an experiment first."; return; }
+  $("vstart").disabled = true; $("vinfo").className = "msg"; $("vinfo").textContent = "Preparing questions…";
+  try {
+    const r = await aiJSON(
+      "Create 10 oral viva questions for a college lab on: " + topic + ($("subj").value.trim() ? " (" + $("subj").value.trim() + ")" : "") + ". " +
+      "Go from basic to tricky, covering aim, apparatus, theory, procedure, precautions, sources of error and real-life applications. " +
+      "They will be read aloud by a text-to-speech voice, so no symbols, no formulas, no abbreviations. " +
+      (LANG() === "ta"
+        ? "Give each question in simple clear English (shown on screen) and also the same question in everyday spoken Tamil script (used for the voice), the way a friendly Tamil-medium teacher would ask. The Tamil version must be correct, natural, everyday spoken Tamil using proper Tamil words (for example மின்னோட்டம் for current, மின்தடை for resistance, மின்னழுத்தம் for voltage). Use an English technical word written in Tamil script only when no common Tamil word exists (for example வோல்ட்மீட்டர், அம்மீட்டர்). Do not use English letters in the Tamil version. "
+        : "Write each question in simple, short, clear English (neutral Indian college English, no slang). ") +
+      (LANG() === "ta" ? "Return ONLY a JSON array of 10 objects, each {\"en\": the English question, \"ta\": the same question in spoken Tamil}." : "Return ONLY a JSON array of 10 strings."), { modelTier: "quick" });
+    qs = r.slice(0, 10).map(x => typeof x === "string" ? { en: x, ta: x } : x); qi = 0; scores = [];
+    $("vfb").classList.add("hide"); $("vcard").classList.remove("hide");
+    $("vinfo").textContent = "";
+    ask();
+  } catch (e) {
+    $("vinfo").className = "msg err"; $("vinfo").textContent = "Couldn’t start. Please try again.";
+  }
+  $("vstart").disabled = false;
+};
+
+function ask() {
+  $("vnum").textContent = "Question " + (qi + 1) + " of " + qs.length;
+  $("vq").textContent = qs[qi].en; $("vans").value = ""; $("vmsg").textContent = "";
+  speak((LANG() === "ta" ? "கேள்வி " : "Question ") + (qi + 1) + ". " + qText(), "Question " + (qi + 1) + ". " + qs[qi].en);
+}
+function qText() { const q = qs[qi]; return LANG() === "ta" ? (q.ta || q.en) : q.en; }
+$("vrep").onclick = () => speak(qText(), qs[qi].en);
+
+// Voice input: dictation capability first, then browser speech recognition
+let rec = null, listening = false, base = "", usingDict = false;
+function setMic(on) { listening = on; $("mic").classList.toggle("on", on); $("mic").textContent = on ? "⏹ Stop" : "🎤 Speak"; }
+$("mic").onclick = async () => {
+  if (listening) { try { usingDict ? await dict.stop() : rec.stop(); } catch (e) {} setMic(false); return; }
+  try { speechSynthesis.cancel(); } catch (e) {}
+  base = $("vans").value ? $("vans").value + " " : "";
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { $("vmsg").textContent = "Voice input isn’t supported in this browser. Please type your answer."; return; }
+  usingDict = false; rec = new SR(); rec.interimResults = true; rec.lang = LANG() === "ta" ? "ta-IN" : "en-IN";
+  rec.onresult = ev => { let s = ""; for (const x of ev.results) s += x[0].transcript; $("vans").value = base + s; };
+  rec.onend = () => setMic(false);
+  rec.onerror = ev => { setMic(false); $("vmsg").textContent = "Mic blocked (" + ((ev && ev.error) || "unknown") + "). Allow microphone access in your browser, or type your answer."; };
+  try { rec.start(); setMic(true); } catch (e) { setMic(false); }
+};
+
+function qaList(items) {
+  const ol = document.createElement("ol"); ol.style.paddingLeft = "1.4em";
+  items.forEach(x => {
+    const li = document.createElement("li"); li.style.margin = "0 0 12px";
+    const q = document.createElement("strong"); q.textContent = x.q;
+    const a = document.createElement("div"); a.className = "msg"; a.append(ansNodes(x.a));
+    li.append(q, a); ol.append(li);
+  });
+  return ol;
+}
+
+// Low total score: a few extra practice questions on the weak areas
+async function showPractice(fb, avg) {
+  if (avg >= 5) return;
+  const h = document.createElement("h3"); h.textContent = "You need more practice (score " + avg.toFixed(1) + " / 10)"; h.style.color = "var(--warn)";
+  const st = document.createElement("p"); st.className = "msg"; st.textContent = "Preparing a few practice questions…";
+  fb.append(h, st);
+  const weak = qs.filter((q, i) => (scores[i] || 0) <= 4).map(q => q.en);
+  try {
+    const r = await aiJSON(
+      "A student scored low in a viva on the lab experiment: " + $("vtopic").value + ". They did badly on these questions: " + (weak.join(" | ") || "most questions") + ". " +
+      "Give just 4 extra easy practice questions on the same weak areas, each with a short, very simple answer (1 to 2 short sentences) in easy English. " +
+      "In every answer wrap the 1 to 3 most important key words in double asterisks. Return ONLY a JSON array of 4 objects {\"q\": question, \"a\": answer}. Plain text only.",
+      );
+    st.textContent = "Study these first, then try the viva again:";
+    fb.append(qaList(r.slice(0, 4)));
+  } catch (e) { st.className = "msg err"; st.textContent = "Couldn’t load the practice questions. Please try again."; }
+}
+
+async function showImportant(fb) {
+  const h = document.createElement("h3"); h.textContent = "Important viva questions to prepare"; h.style.color = "var(--acc)";
+  const st = document.createElement("p"); st.className = "msg"; st.textContent = "Preparing the important questions…";
+  fb.append(h, st);
+  try {
+    const r = await aiJSON(
+      "List the 15 most important viva questions, with short model answers, for this college lab experiment: " + $("vtopic").value + ". " +
+      "Order them from basic to advanced (aim, apparatus, theory, procedure, observations, calculations, precautions, sources of error, applications). " +
+      "Each answer is 1 to 2 very short sentences in very simple, easy-to-understand English, as if explaining to a beginner. " +
+      "In every answer wrap the 1 to 3 most important key words in double asterisks, for example: current is the flow of **charge**. " +
+      "Return ONLY a JSON array of 15 objects {\"q\": question, \"a\": answer}. Plain text only, no other markdown.",
+      );
+    st.remove();
+    fb.append(qaList(r.slice(0, 15)));
+  } catch (e) { st.className = "msg err"; st.textContent = "Couldn’t load the important questions. Please try again."; }
+}
+
+$("vsub").onclick = async () => {
+  const a = $("vans").value.trim();
+  if (!a) { $("vmsg").textContent = "Give an answer first."; return; }
+  if (listening) $("mic").click();
+  $("vsub").disabled = true; $("vmsg").className = "msg"; $("vmsg").textContent = "Evaluating…";
+  try {
+    const r = await aiJSON(
+      "You are a friendly but fair viva examiner. Experiment: " + $("vtopic").value + ".\nQuestion: " + qs[qi].en +
+      "\nStudent's spoken answer (may contain speech-to-text errors): " + a +
+      (LANG() === "ta" ? "\nThe student may answer in Tamil or English. Keep feedback and ideal in simple English." : "") + "\n\nReturn ONLY JSON: {\"score\": integer 0-10, \"feedback\": \"2 short sentences in simple plain English on what was right or missing, no symbols\", \"ideal\": \"a concise model answer in 1-2 sentences\"" + (LANG() === "ta" ? ", \"feedback_ta\": \"the same feedback in correct natural spoken Tamil (Tamil script) using proper Tamil words; an English technical word in Tamil script only if no common Tamil word exists\"" : "") + "}",
+      );
+    scores.push(r.score);
+    const fb = $("vfb"); fb.replaceChildren();
+    const s = document.createElement("div"); s.className = "score"; s.textContent = r.score + " / 10";
+    const f = document.createElement("p"); f.textContent = r.feedback;
+    const i = document.createElement("p"); i.className = "msg"; i.textContent = "Model answer: " + r.ideal;
+    const rp = document.createElement("button"); rp.className = "btn alt"; rp.textContent = "🔊 Hear feedback"; const fbVoice = (LANG() === "ta" && r.feedback_ta) ? r.feedback_ta : r.feedback;
+    rp.onclick = () => speak(fbVoice, r.feedback);
+    const nb = document.createElement("button"); nb.className = "btn";
+    const last = qi + 1 >= qs.length;
+    nb.textContent = last ? "Finish" : "Next question";
+    nb.onclick = () => {
+      if (last) {
+        const avg = scores.reduce((x, y) => x + y, 0) / scores.length;
+        fb.replaceChildren();
+        const t = document.createElement("div"); t.className = "score"; t.textContent = "Final: " + avg.toFixed(1) + " / 10";
+        const m = document.createElement("p"); m.textContent = "Scores per question: " + scores.join(", ");
+        fb.append(t, m); $("vcard").classList.add("hide"); speak(LANG() === "ta" ? "வாய்மொழித் தேர்வு முடிந்தது. உங்கள் சராசரி மதிப்பெண் பத்துக்கு " + avg.toFixed(1) : "Viva finished. Your average score is " + avg.toFixed(1) + " out of 10.", "Viva finished. Your average score is " + avg.toFixed(1) + " out of 10."); showPractice(fb, avg).then(() => showImportant(fb));
+      } else { qi++; fb.classList.add("hide"); ask(); }
+    };
+    fb.append(s, f, i, rp, nb); fb.classList.remove("hide"); $("vmsg").textContent = "";
+    speak(fbVoice, r.feedback);
+  } catch (e) {
+    $("vmsg").className = "msg err"; $("vmsg").textContent = "Couldn’t evaluate. Please try again.";
+  }
+  $("vsub").disabled = false;
+};
+</script>
+</body>
+</html>
+
+</body></html>
